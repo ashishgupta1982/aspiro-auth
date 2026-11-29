@@ -3,6 +3,7 @@ import AppleProviderModule from 'next-auth/providers/apple';
 import AzureADProviderModule from 'next-auth/providers/azure-ad';
 import jwtModule from 'jsonwebtoken';
 import { MongoDBAdapter } from '@next-auth/mongodb-adapter';
+import { appleNameStore } from './appleName.js';
 
 // next-auth's provider modules and jsonwebtoken are CommonJS. Bundlers apply
 // the CJS/ESM interop for you, which is why this is invisible inside a Next app
@@ -244,6 +245,17 @@ export function buildAuthOptions(ctx) {
             }
             await User.updateOne({ _id: dbUser._id }, patch);
           }
+        }
+
+        // Apple's name, given only on someone's first Apple sign-in and held
+        // by createAuthHandler (appleName.js). Saved only onto an account with
+        // no name, so it never overwrites one the person already has.
+        const appleName = account?.provider === 'apple' ? appleNameStore.getStore() : '';
+        if (appleName && user?.id && /^[a-f0-9]{24}$/i.test(user.id)) {
+          await User.updateOne(
+            { _id: user.id, $or: [{ name: { $exists: false } }, { name: null }, { name: '' }] },
+            { $set: { name: appleName } }
+          );
         }
 
         // Anything else the app needs on a provider sign-in.

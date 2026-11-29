@@ -13,6 +13,7 @@ import {
 export { authFields } from './model/authFields.js';
 export { createDbSession, sessionCookieName } from './server/session.js';
 export { MIN_PASSWORD_LENGTH } from './server/password.js';
+export { createAuthHandler } from './server/appleName.js';
 
 /**
  * Build an app's complete auth surface from one config object.

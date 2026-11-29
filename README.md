@@ -134,11 +134,16 @@ Same shape for `register`, `verify-email`, `forgot-password`, `reset-password`,
 
 ```js
 // src/pages/api/auth/[...nextauth].js
-import NextAuth from 'next-auth';
+import { createAuthHandler } from '@aspiro/auth';
 import { authOptions } from '../../../lib/auth';
 export { authOptions };
-export default NextAuth(authOptions);
+export default createAuthHandler(authOptions);
 ```
+
+`createAuthHandler` is NextAuth with one addition (0.10.4): it keeps the name
+Apple sends on someone's first Apple sign-in, which NextAuth drops, so the
+account is made with it. An app still on `NextAuth(authOptions)` works as
+before, and its Apple accounts have no name.
 
 ### User model
 
