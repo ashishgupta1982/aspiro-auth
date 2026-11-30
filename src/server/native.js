@@ -50,11 +50,20 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-/** GET ?provider=google|apple&challenge=… — runs in the in-app browser. */
+// The providers that can start here: Google and Apple, and Microsoft wherever
+// it is registered (the same env check as nextauth.js), so an app with no
+// Azure env vars still refuses it.
+const nativeProviders = () => [
+  'google',
+  'apple',
+  ...(process.env.AZURE_AD_CLIENT_ID && process.env.AZURE_AD_CLIENT_SECRET ? ['azure-ad'] : []),
+];
+
+/** GET ?provider=google|apple|azure-ad&challenge=… — runs in the in-app browser. */
 export function createNativeStartHandler({ brandName }) {
   return function handler(req, res) {
     const { provider, challenge } = req.query || {};
-    if (!['google', 'apple'].includes(provider) || !B64URL_43.test(String(challenge || ''))) {
+    if (!nativeProviders().includes(provider) || !B64URL_43.test(String(challenge || ''))) {
       return res.status(400).send('Bad request');
     }
 

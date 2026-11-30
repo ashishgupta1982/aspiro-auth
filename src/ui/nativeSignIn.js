@@ -1,4 +1,4 @@
-// Google and Apple sign-in from inside an app's iOS shell. The server half and
+// Google, Apple and Microsoft sign-in from inside an app's iOS shell. The server half and
 // the reasons are in server/native.js; this is the half that runs in the webview.
 //
 // Capacitor injects its bridge (`window.Capacitor`) into the live site when the

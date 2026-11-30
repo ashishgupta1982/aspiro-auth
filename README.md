@@ -250,9 +250,9 @@ the splash isn't inviting a click that would do nothing.
 
 ### Inside an iOS app (Capacitor shell)
 
-An app wrapped in a Capacitor shell that loads its live site needs Google and
-Apple sign-in to run in the in-app browser and hand the session back
-(`server/native.js` has the mechanism). Four steps:
+An app wrapped in a Capacitor shell that loads its live site needs Google,
+Apple and Microsoft (where registered) sign-in to run in the in-app browser
+and hand the session back (`server/native.js` has the mechanism). Four steps:
 
 ```js
 // src/lib/auth.js: add to createAuth({...})
@@ -390,8 +390,6 @@ Not everything belongs here. Each app keeps its own:
 - **GolfSoc** — invite/placeholder-claim flow; the only real behavioural fork.
 - **VocabularyBuilder's Teams SSO** — `@microsoft/teams-js` is 5 MB and used by
   one app; a shared dependency would cost every other app that for nothing.
-- **Microsoft inside an iOS shell** — `native/start` admits only Google and
-  Apple so far.
 
 ## Related
 
