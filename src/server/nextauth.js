@@ -214,6 +214,19 @@ export function buildAuthOptions(ctx) {
           await User.findOneAndUpdate({ email: user.email }, { $set: update });
         }
 
+        // The adapter inserts a Google or Apple account straight into the
+        // collection, past the schema, so it has no createdAt. Stamp it from
+        // the id's own time, once. Through the driver, because Mongoose drops
+        // createdAt from an update. Accounts made before this heal on their
+        // next sign-in.
+        if (user?.id && /^[a-f0-9]{24}$/i.test(user.id)) {
+          const _id = new User.base.Types.ObjectId(user.id);
+          await User.collection.updateOne(
+            { _id, createdAt: { $exists: false } },
+            { $set: { createdAt: _id.getTimestamp() } }
+          );
+        }
+
         // ── The rule that makes Google + email safe together ──────────────────
         //
         // Google and Apple both return verified addresses, so an OAuth sign-in
