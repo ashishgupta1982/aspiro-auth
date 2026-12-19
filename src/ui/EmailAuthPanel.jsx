@@ -30,12 +30,15 @@ export default function EmailAuthPanel({ onCancel, accent = '#111827' }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showResend, setShowResend] = useState(false);
+  // A sign-in that didn't work: the way forward sits with the message
+  const [failed, setFailed] = useState(false);
 
   const switchMode = (next) => {
     setMode(next);
     setError('');
     setNotice('');
     setShowResend(false);
+    setFailed(false);
     setPassword('');
   };
 
@@ -56,6 +59,7 @@ export default function EmailAuthPanel({ onCancel, accent = '#111827' }) {
     setError('');
     setNotice('');
     setShowResend(false);
+    setFailed(false);
 
     try {
       if (mode === MODES.SIGNIN) {
@@ -63,6 +67,7 @@ export default function EmailAuthPanel({ onCancel, accent = '#111827' }) {
         if (!ok) {
           setError(data.error || 'Something went wrong. Please try again.');
           if (data.code === 'unverified') setShowResend(true);
+          if (data.code === 'invalid') setFailed(true);
           return;
         }
         // Full navigation so the server-set session cookie takes effect.
@@ -174,9 +179,23 @@ export default function EmailAuthPanel({ onCancel, accent = '#111827' }) {
         )}
 
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-inset ring-red-200">
-            {error}
-          </p>
+          <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-inset ring-red-200">
+            <p>{error}</p>
+            {/* The same for an unknown email as a wrong password, so it never
+                says who has an account; the email typed carries over. */}
+            {failed && (
+              <p className="mt-1 text-gray-700">
+                New here?{' '}
+                <button type="button" onClick={() => switchMode(MODES.REGISTER)} className="font-semibold text-[var(--auth-accent)] underline underline-offset-4 hover:brightness-110">
+                  Create an account
+                </button>
+                {' '}· or{' '}
+                <button type="button" onClick={() => switchMode(MODES.FORGOT)} className="font-semibold underline underline-offset-4 hover:text-gray-900">
+                  reset your password
+                </button>
+              </p>
+            )}
+          </div>
         )}
 
         {notice && (

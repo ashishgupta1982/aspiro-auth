@@ -10,7 +10,11 @@ import { createDbSession } from '../session.js';
 // database session directly — the session is then indistinguishable from a
 // Google or Apple one, and getAuthenticatedUser needs no changes.
 
-const INVALID = 'Invalid email or password';
+// The same words for an unknown email as for a wrong password, so this never
+// says who has an account. `code: 'invalid'` lets the panel offer Create an
+// account and Forgot password beside it (2026-12-19, Ash: new users read
+// "Invalid email or password" as sign-up being broken).
+const INVALID = "That email and password didn't work.";
 
 export function createLoginHandler(ctx) {
   const { dbConnect, User, clientPromise, checkRate, getClientIP } = ctx;
@@ -28,7 +32,7 @@ export function createLoginHandler(ctx) {
     try {
       const { email, password } = req.body || {};
       if (!email || !password) {
-        return res.status(400).json({ error: INVALID });
+        return res.status(400).json({ error: INVALID, code: 'invalid' });
       }
 
       await dbConnect();
@@ -39,7 +43,7 @@ export function createLoginHandler(ctx) {
       // reveal whether the address exists.
       const ok = await verifyPassword(String(password), user?.password || DUMMY_HASH);
       if (!user || !user.password || !ok) {
-        return res.status(401).json({ error: INVALID });
+        return res.status(401).json({ error: INVALID, code: 'invalid' });
       }
 
       // The gate that makes password login safe alongside

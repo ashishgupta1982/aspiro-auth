@@ -123,6 +123,13 @@ peers — that is why GolfSoc can take the gate without taking the dialog.
   `authHelper.js`.** Pulling those in here would make the package need to know
   each app's data layer.
 
+- **Nothing says whether an email has an account.** Sign-up answers the same
+  either way (the owner is emailed instead), and a failed sign-in gives the same
+  words and timing for an unknown email as for a wrong password, with Create an
+  account and reset your password beside them (`code: 'invalid'`). Ash chose
+  this over "no account for this email" (2026-12-19): one app's pupils use
+  school addresses, and anyone could test who is signed up.
+
 - **The iOS hand-over code alone must never be enough.** A custom URL scheme
   can be registered by any app, so `redeem` requires the verifier whose hash
   went out with `start`. Don't drop that check to simplify the client.
