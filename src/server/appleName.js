@@ -12,11 +12,24 @@ const NextAuth = NextAuthModule.default ?? NextAuthModule;
 // field and holds it for the length of the request; `events.signIn`
 // (nextauth.js) saves it to the account when the account has no name yet.
 //
-// The iOS shell's Apple sign-in goes through the same web callback in the
-// in-app browser (native.js), so it is covered too.
+// The iOS shell's Apple sign-in through the in-app browser goes through the
+// same web callback (native.js), so it is covered too. The built-in Apple
+// sheet (nativeApple.js) gets the name in the app and sends it with the token;
+// it is cleaned by the same joinAppleName.
 export const appleNameStore = new AsyncLocalStorage();
 
 const CONTROL = /[\u0000-\u001f\u007f]/g;
+
+/** A first and last name as one clean line (at most 80 characters), or ''. */
+export function joinAppleName(firstName, lastName) {
+  return [firstName, lastName]
+    .filter((part) => typeof part === 'string')
+    .map((part) => part.replace(CONTROL, '').trim())
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, 80);
+}
 
 /** The name in Apple's `user` field, as one line, or '' when there is none. */
 export function appleNameFrom(req) {
@@ -27,13 +40,7 @@ export function appleNameFrom(req) {
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
     const name = parsed?.name || {};
-    return [name.firstName, name.lastName]
-      .filter((part) => typeof part === 'string')
-      .map((part) => part.replace(CONTROL, '').trim())
-      .filter(Boolean)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .slice(0, 80);
+    return joinAppleName(name.firstName, name.lastName);
   } catch {
     return '';
   }

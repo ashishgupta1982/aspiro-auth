@@ -9,6 +9,7 @@ import { createResendVerificationHandler } from './server/routes/resend-verifica
 import {
   assertScheme, createNativeStartHandler, createNativeFinishHandler, createNativeRedeemHandler,
 } from './server/native.js';
+import { createNativeAppleHandler } from './server/nativeApple.js';
 
 export { authFields } from './model/authFields.js';
 export { createDbSession, sessionCookieName } from './server/session.js';
@@ -37,8 +38,10 @@ export { createAuthHandler } from './server/appleName.js';
  * @param {Function} [config.onSession]        add per-app session fields
  * @param {Function} [config.onSignIn]         extra work on a PROVIDER sign-in
  * @param {object}   [config.pages]            override NextAuth page routes
- * @param {{scheme: string}} [config.native]   the iOS shell's URL scheme (the bundle
- *   id): turns on Google and Apple sign-in inside the shell (server/native.js)
+ * @param {{scheme: string}} [config.native]   the iOS shell's URL scheme, which is
+ *   its bundle id: turns on Google and Apple sign-in inside the shell
+ *   (server/native.js), and Apple's built-in sheet (server/nativeApple.js),
+ *   which takes only tokens Apple issued to that bundle id
  */
 export function createAuth(config) {
   const {
@@ -96,6 +99,14 @@ export function createAuth(config) {
       : notConfigured,
     nativeRedeem: native
       ? createNativeRedeemHandler({ clientPromise, checkRate: rateLimit.checkRate, getClientIP: rateLimit.getClientIP })
+      : notConfigured,
+    // Apple's built-in sheet in the iOS app (Face ID, no web page). Builds
+    // without the app's AppleSignIn bridge keep using the three routes above.
+    nativeApple: native
+      ? createNativeAppleHandler({
+        clientPromise, dbConnect, User: models.User, audience: native.scheme, onSignIn,
+        checkRate: rateLimit.checkRate, getClientIP: rateLimit.getClientIP,
+      })
       : notConfigured,
   };
 }

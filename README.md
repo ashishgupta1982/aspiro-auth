@@ -280,6 +280,37 @@ sends NextAuth's `callback-url` cookie (with state, PKCE and nonce) as
 browser and the app never signs in; the website looks fine either way. Apple
 can only be tested on the live site.
 
+#### Apple's built-in sheet (from 0.11.0)
+
+In a build that has it, Apple sign-in uses iOS's own Sign in with Apple sheet
+(Face ID, no web page) instead of the in-app browser; Google stays in the
+browser. `server/nativeApple.js` has the mechanism and the checks. Three steps
+on top of the four above:
+
+```js
+// src/pages/api/auth/native/apple.js
+import { auth } from '../../../../lib/auth';
+export default auth.nativeApple;
+```
+
+- The shell gets the app's own `AppleSignIn` bridge (about 70 lines of Swift,
+  registered in the app's `CAPBridgeViewController` subclass). Its contract:
+  `authorize({ nonce })` resolves `{ identityToken, givenName?, familyName? }`
+  and rejects with code `cancelled` when the sheet is closed. It is the app's
+  own on purpose: no Capacitor plugin for it is official, the community one
+  supports Capacitor 7 only, and Capgo's social-login bundles Google's
+  libraries even with Google switched off.
+- The app's target gets the Sign in with Apple capability
+  (`com.apple.developer.applesignin` in its entitlements), and in the developer
+  portal the App ID has Sign in with Apple as a primary App ID, with the
+  website's Services ID grouped under it. The grouping is what gives a person
+  the same Apple id on the website and in the app, so they land on one account.
+
+The route takes only tokens Apple issued to `native.scheme`, which is the
+bundle id. Builds without the bridge keep the in-app browser, so the package
+can go live before the app's new build. The route needs no env vars of its
+own: it checks against Apple's public keys.
+
 ## Migrating an existing app
 
 Six apps have been through this. The steps are mechanical; the traps below are

@@ -87,6 +87,8 @@ src/
 │   ├── email.js             Resend delivery
 │   ├── emailLimit.js        at most 5 emails an hour to one address (Mongo, hashed)
 │   ├── native.js            the iOS shell's sign-in hand-over (start, finish, redeem)
+│   ├── nativeApple.js       Apple's built-in sheet in the iOS app: checks Apple's token
+│   ├── signInRules.js       every provider sign-in's rules, website and app alike
 │   └── routes/              the six credential routes
 └── ui/                      SignInDialog, the two landing pages, the splash gate,
                              nativeSignIn (the webview half of native.js)
@@ -130,6 +132,14 @@ peers — that is why GolfSoc can take the gate without taking the dialog.
   this over "no account for this email" (2026-12-19): one app's pupils use
   school addresses, and anyone could test who is signed up.
 
+- **Every provider sign-in goes through `applyProviderSignIn`** (`signInRules.js`):
+  NextAuth's `events.signIn` and the built-in Apple route both call it. A rule
+  added to one path only is a rule the other path lacks, and the takeover rule
+  is in there.
+- **The built-in Apple route trusts nothing it hasn't checked**: Apple's
+  signature (RS256 only), issuer, the audience as this app's bundle id (never
+  the Services ID), expiry, and the nonce as the SHA-256 of the webview's
+  secret. Don't loosen any of them to make a test pass.
 - **The iOS hand-over code alone must never be enough.** A custom URL scheme
   can be registered by any app, so `redeem` requires the verifier whose hash
   went out with `start`. Don't drop that check to simplify the client.

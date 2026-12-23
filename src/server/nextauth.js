@@ -4,6 +4,7 @@ import AzureADProviderModule from 'next-auth/providers/azure-ad';
 import jwtModule from 'jsonwebtoken';
 import { MongoDBAdapter } from '@next-auth/mongodb-adapter';
 import { appleNameStore } from './appleName.js';
+import { applyProviderSignIn } from './signInRules.js';
 
 // next-auth's provider modules and jsonwebtoken are CommonJS. Bundlers apply
 // the CJS/ESM interop for you, which is why this is invisible inside a Next app
@@ -205,77 +206,13 @@ export function buildAuthOptions(ctx) {
     pages: { signIn: '/signin', error: '/signin', ...(pages || {}) },
 
     events: {
+      // Every provider sign-in's rules (last login, createdAt, the takeover
+      // rule, Apple's name, the app's onSignIn) are in signInRules.js, shared
+      // with the iOS app's built-in Apple sheet (nativeApple.js). Apple's name
+      // arrives here through createAuthHandler (appleName.js).
       async signIn({ user, account, profile }) {
-        await dbConnect();
-        const update = { lastLoginAt: new Date() };
-        if (user?.id && /^[a-f0-9]{24}$/i.test(user.id)) {
-          await User.findByIdAndUpdate(user.id, { $set: update });
-        } else if (user?.email) {
-          await User.findOneAndUpdate({ email: user.email }, { $set: update });
-        }
-
-        // The adapter inserts a Google or Apple account straight into the
-        // collection, past the schema, so it has no createdAt. Stamp it from
-        // the id's own time, once. Through the driver, because Mongoose drops
-        // createdAt from an update. Accounts made before this heal on their
-        // next sign-in.
-        if (user?.id && /^[a-f0-9]{24}$/i.test(user.id)) {
-          const _id = new User.base.Types.ObjectId(user.id);
-          await User.collection.updateOne(
-            { _id, createdAt: { $exists: false } },
-            { $set: { createdAt: _id.getTimestamp() } }
-          );
-        }
-
-        // ── The rule that makes Google + email safe together ──────────────────
-        //
-        // Google and Apple both return verified addresses, so an OAuth sign-in
-        // proves ownership — record it.
-        //
-        // The `$unset` is the important half. `allowDangerousEmailAccountLinking`
-        // means a Google sign-in lands on any existing account with the same
-        // email, INCLUDING one someone else created by registering a password on
-        // an address they didn't own. That password was never verified, so it was
-        // never proven to belong to anyone. Marking the address verified without
-        // clearing it would promote that stranger's credential into a working
-        // login on the real owner's account. Dropping it costs a legitimate user
-        // nothing — they can set a password any time via "Forgot password", which
-        // proves mailbox control first.
-        //
-        // This lived in each app and was MISSING from ChessMaster until
-        // 2026-08-26. Nothing in the code could reveal its absence, which is
-        // precisely why it belongs here rather than in a checklist.
-        if (user?.email) {
-          const dbUser = await User.findOne({ email: user.email }).select('+password emailVerified');
-          if (dbUser && !dbUser.emailVerified) {
-            const patch = { $set: { emailVerified: new Date() } };
-            if (dbUser.password) {
-              patch.$unset = {
-                password: '',
-                emailVerificationToken: '',
-                emailVerificationExpires: '',
-              };
-            }
-            await User.updateOne({ _id: dbUser._id }, patch);
-          }
-        }
-
-        // Apple's name, given only on someone's first Apple sign-in and held
-        // by createAuthHandler (appleName.js). Saved only onto an account with
-        // no name, so it never overwrites one the person already has.
-        const appleName = account?.provider === 'apple' ? appleNameStore.getStore() : '';
-        if (appleName && user?.id && /^[a-f0-9]{24}$/i.test(user.id)) {
-          await User.updateOne(
-            { _id: user.id, $or: [{ name: { $exists: false } }, { name: null }, { name: '' }] },
-            { $set: { name: appleName } }
-          );
-        }
-
-        // Anything else the app needs on a provider sign-in.
-        // NOTE: events.signIn fires ONLY for provider sign-ins. Work that must
-        // happen on EVERY sign-in has to live in a helper the password,
-        // verification and reset routes call too — it will not run here for them.
-        if (onSignIn) await onSignIn({ user, account, profile });
+        const appleName = account?.provider === 'apple' ? appleNameStore.getStore() || '' : '';
+        await applyProviderSignIn({ dbConnect, User, user, account, profile, appleName, onSignIn });
       },
     },
 
