@@ -3,9 +3,6 @@
 Google + Apple + Microsoft + email/password sign-in for the Aspiro app suite.
 NextAuth v4, MongoDB adapter, **database sessions**.
 
-Extracted from ChessMaster on 2026-08-26 — the canonical copy at the time, and
-the only one passing all seven checks in the vault's `Indie-Dev/Auth` audit.
-
 ## The one rule
 
 **All three providers ship in every app. There is no capability selection.**
@@ -14,24 +11,27 @@ Apple *registers itself* only when `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`,
 `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` are all present, and stays dormant
 otherwise. So an app gets Apple by adding env vars — never by changing code.
 
-**Microsoft (0.10.0) works the same way.** The `azure-ad` provider registers
+**Microsoft works the same way.** The `azure-ad` provider registers
 only when `AZURE_AD_CLIENT_ID` and `AZURE_AD_CLIENT_SECRET` are present
 (`AZURE_AD_TENANT_ID` is optional; without it any tenant may sign in). A
 Microsoft sign-in lands on the existing account with the same email, whatever
 the capitals. Only VocabularyBuilder sets these today.
 
 Why fixed rather than configurable: the dangerous parts of auth are the
-*interactions*, not the capabilities. The account-takeover path found in
-ChessMaster on 2026-08-26 existed because Google and email were both enabled and
-the rule binding them was never wired, and nothing in the code could reveal the
+*interactions*, not the capabilities: Google and email together, without the rule
+that binds them, is an account takeover path, and nothing in the code reveals the
 absence. With the set fixed, those rules are unconditional — they cannot be
 forgotten in app number twelve.
 
 ## Install
 
-```bash
-npm i github:ashishgupta1982/aspiro-auth
+```jsonc
+// package.json: pin the latest tag (`git tag | sort -V | tail -1`)
+"@aspiro/auth": "https://github.com/ashishgupta1982/aspiro-auth/archive/refs/tags/vX.Y.Z.tar.gz"
 ```
+
+Never `npm i github:owner/repo`: npm writes `git+ssh://` into the lockfile and the
+Vercel build fails.
 
 Then **two** config changes. Both are required; miss either and it fails quietly.
 
@@ -58,7 +58,6 @@ content: [
 possible.** None of its utility classes are emitted, so it renders with no
 positioning, no background and no size — invisible. The button appears to do
 nothing. Nothing errors, nothing warns, and the DOM node is actually there.
-This cost a debugging session on ChessMaster on 2026-08-26.
 
 Restart the dev server after changing either file.
 
@@ -163,8 +162,7 @@ const UserSchema = new mongoose.Schema({
 The package generates the URLs these serve (`/reset-password?token=…` and
 `/verify-email?token=…`), so it supplies the pages too. An app that has the API
 routes but not the pages fails **silently** — the emailed link 404s, or gets
-swallowed by middleware, and nothing in the code says so. ChessMaster shipped
-exactly that.
+swallowed by middleware, and nothing in the code says so.
 
 ```jsx
 // src/pages/reset-password.js
@@ -313,8 +311,8 @@ own: it checks against Apple's public keys.
 
 ## Migrating an existing app
 
-Six apps have been through this. The steps are mechanical; the traps below are
-not, and every one of them fails **silently**.
+The steps are mechanical; the traps below are not, and every one of them fails
+**silently**.
 
 ### The eleven traps
 
@@ -324,9 +322,8 @@ not, and every one of them fails **silently**.
    invisible — the button appears to do nothing, and nothing errors.
 2. **`transpilePackages: ['@aspiro/auth']`** in `next.config.mjs`, since this
    package ships raw JSX rather than a build output.
-3. **`next lint` does not resolve imports.** Two ChessMaster deploys failed on a
-   missing `bcryptjs` while lint passed clean. Every one of the last four
-   migrations was missing at least one peer. Resolve every bare import before
+3. **`next lint` does not resolve imports,** so a missing peer such as `bcryptjs`
+   passes lint and fails the deploy. Resolve every bare import before
    pushing, and confirm the deployment actually reached READY.
 4. **Exclude `/reset-password` and `/verify-email` from any auth gate.** They are
    opened by people with no session, arriving from an email. A gate eats the link
@@ -378,11 +375,10 @@ not, and every one of them fails **silently**.
     > The test: **would this be in the package if the app I found it in didn't
     > exist?** If no, it is that app's fix, not the suite's.
 
-### Prerequisites most apps were missing
+### Prerequisites to check for
 
-- **A rate limiter exporting `getClientIP`.** Three of six had the function but
-  never exported it. None had an `AUTH_API` bucket (10 attempts / 15 min / IP).
-  Add both to the app's existing limiter rather than replacing the file — other
+- **A rate limiter exporting `getClientIP`,** with an `AUTH_API` bucket (10
+  attempts / 15 min / IP). Add both to the app's existing limiter rather than replacing the file — other
   routes depend on its other buckets.
 - **`authFields` spread into the `User` model** — from `@aspiro/auth/model`.
 - **`RESEND_API_KEY` + `EMAIL_FROM` set in Vercel.** Missing env vars are the
@@ -393,19 +389,17 @@ not, and every one of them fails **silently**.
 
 | App | What wasn't standard |
 |---|---|
-| ChessMaster | First migration. `/signin` was load-bearing in five places (trap 5). |
-| CookBook | The original template these files came from. `requireName: true` — recipes are shared and followed, so an account with no name has nothing to put on a card. |
+| ChessMaster | `/signin` was load-bearing in five places (trap 5). |
+| CookBook | `requireName: true` — recipes are shared and followed, so an account with no name has nothing to put on a card. |
 | Tutor App | Its session callback **provisioned** — created the User doc, backfilled seven fields, auto-created a default student (trap 9). Returns early on `enrichFailed`. Its student claim flow re-points `accounts`/`sessions` directly and is untouched by the migration. |
-| RunCoach | Carried an Azure AD provider no UI ever offered, since deleted. Keeps a throttled `lastLoginAt` refresh in `onSession`, because `events.signIn` never fires for a returning user with a live session. |
-| DoIt | Nothing — the cleanest of the six. |
-| VocabularyBuilder | Website sign-in only, with Microsoft; Teams SSO stays in the app. It took the package's standard session cookie, so website users signed in again once. Its `onSession` provisions (default word lists, school by email domain; trap 9). Classic's `SignInModal` mounts the dialog outside Teams. No `/signin` page: `pages: { signIn: '/', error: '/' }`. `onSignIn` now also receives `account` and `profile`. |
+| RunCoach | Must have no `AZURE_AD_*` env vars, or Microsoft registers there. Keeps a throttled `lastLoginAt` refresh in `onSession`, because `events.signIn` never fires for a returning user with a live session. |
+| DoIt, GamePad, MyTimetable, Boardroom Viewer | Nothing. |
+| VocabularyBuilder | Website sign-in only, with Microsoft; Teams SSO stays in the app. Its `onSession` provisions (default word lists, school by email domain; trap 9). Classic's `SignInModal` mounts the dialog outside Teams. No `/signin` page: `pages: { signIn: '/', error: '/' }`. `onSignIn` now also receives `account` and `profile`. |
 | MoneyHub | Trap 11. Keeps `serverSelectionTimeoutMS: 8000` in its own Mongo config, where it belongs. |
 
-Out of scope: **GolfSoc** (uses `CredentialsProvider` and a placeholder-claim
-flow this package deliberately doesn't cover), **VocabularyBuilder's Teams SSO**
-(the website is on the package; Teams stays the app's own), **GamePad** (deferred), **Aspiro Homepage** (auth
-deleted outright — it was a static brochure site carrying NextAuth, Mongo and a
-Teams SSO endpoint for a settings page that showed you your own email address).
+Out of scope: **GolfSoc**, which takes only the splash gate: its sign-in is its own
+(database sessions too), for a placeholder-claim flow this package deliberately
+doesn't cover. **VocabularyBuilder's Teams SSO** stays the app's own.
 
 ## What the app still owns
 

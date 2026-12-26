@@ -23,17 +23,16 @@ anything about the provider set. Don't restate it here or in the README.
 Apple registers itself only when its four env vars are present and stays dormant
 otherwise — so an app gains Apple by adding env vars, never by changing code.
 
-**Microsoft (0.10.0) is the same shape.** The `azure-ad` provider registers only
+**Microsoft is the same shape.** The `azure-ad` provider registers only
 when `AZURE_AD_CLIENT_ID` and `AZURE_AD_CLIENT_SECRET` are present, which today
 is VocabularyBuilder alone, and the dialog shows its button only when the app
 passes `microsoftEnabled`. Before bumping an app that once had Azure env vars
 (RunCoach), check they are gone from Vercel, or Microsoft registers there.
 
-The dangerous parts of auth are the *interactions*, not the capabilities. The
-account-takeover path found in ChessMaster on 2026-08-26 existed because Google
-and email were both enabled and the rule binding them was never wired — and
-nothing in the code could reveal the absence. With the set fixed, those rules
-are unconditional and cannot be forgotten in app number twelve.
+The dangerous parts of auth are the *interactions*, not the capabilities: Google
+and email together, without the rule that binds them, is an account takeover
+path, and nothing in the code reveals the absence. With the set fixed, those
+rules are unconditional and cannot be forgotten in app number twelve.
 
 **Never add a flag that turns a provider off.** That is the whole design.
 
@@ -43,7 +42,7 @@ are unconditional and cannot be forgotten in app number twelve.
 *and* that app's pin is bumped:
 
 ```jsonc
-"@aspiro/auth": "https://github.com/ashishgupta1982/aspiro-auth/archive/refs/tags/v0.8.0.tar.gz"
+"@aspiro/auth": "https://github.com/ashishgupta1982/aspiro-auth/archive/refs/tags/vX.Y.Z.tar.gz"
 ```
 
 **Never `github:owner/repo`** — npm writes `git+ssh://` into the lockfile and
@@ -69,8 +68,7 @@ suite is worse than useless, because it reads as done.
    actually reached READY.
 
 **`next lint` does not resolve imports.** A missing peer dependency passes lint
-in the app and fails the Vercel build. This trap caught every single app during
-the first migration — resolve every bare import before pushing, and never treat
+in the app and fails the Vercel build — resolve every bare import before pushing, and never treat
 a green lint as evidence the build works.
 
 ## Layout
@@ -104,8 +102,7 @@ peers — that is why GolfSoc can take the gate without taking the dialog.
   sessions; that provider only supports JWT, so adopting it logs every existing
   user out and removes server-side revocation and admin impersonation. Email +
   password is a plain API route that verifies the password and mints a DB
-  session through the adapter. GolfSoc has an older CredentialsProvider/JWT
-  variant — working, but never copy it into a database-session app.
+  session through the adapter.
 - **Password login is refused until `emailVerified` is set.** Every app sets
   `allowDangerousEmailAccountLinking: true`, so without this someone registers a
   password on an address they do not own and is merged into the real owner's
@@ -129,8 +126,8 @@ peers — that is why GolfSoc can take the gate without taking the dialog.
   either way (the owner is emailed instead), and a failed sign-in gives the same
   words and timing for an unknown email as for a wrong password, with Create an
   account and reset your password beside them (`code: 'invalid'`). Ash chose
-  this over "no account for this email" (2026-12-19): one app's pupils use
-  school addresses, and anyone could test who is signed up.
+  this over "no account for this email": one app's pupils use school addresses,
+  and anyone could test who is signed up.
 
 - **Every provider sign-in goes through `applyProviderSignIn`** (`signInRules.js`):
   NextAuth's `events.signIn` and the built-in Apple route both call it. A rule
@@ -146,16 +143,17 @@ peers — that is why GolfSoc can take the gate without taking the dialog.
 
 ## Deliberate exceptions — don't "align" them
 
-- **GolfSoc** — invite and placeholder-claim flow; the only real behavioural
-  fork in the suite.
+- **GolfSoc** — takes only the splash gate. Its sign-in is its own (database
+  sessions too), because of its invite and placeholder-claim flow: the only real
+  behavioural fork in the suite.
 - **VocabularyBuilder** — on the package for website sign-in since 0.10.0; its
   Teams SSO stays its own (`teams-sso.js`, a `teams-session` cookie its
   `authHelper.js` tries first). `@microsoft/teams-js` is 5 MB and used by one
   app; sharing it would cost every other app that for nothing. It also keeps its
   own in-component session gate, tangled with Teams and load-bearing.
-- **RunCoach and ChessMaster have no `src/middleware.js`** — those edge
-  redirects were deleted deliberately when the splash gate took over the
-  signed-out case in place. Don't reintroduce them.
+- **RunCoach and ChessMaster have no signed-out redirect in middleware:** the
+  splash gate handles that case in place. Don't add one. (RunCoach's
+  `src/middleware.js` is only its AI consent check.)
 
 ## Gotchas
 
